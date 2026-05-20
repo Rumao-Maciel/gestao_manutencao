@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestão da Manutenção | MAN_2</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --primary: #1a237e; --secondary: #3949ab; --bg: #f4f7f6; --danger: #d32f2f; --success: #2e7d32; --info: #0288d1; --warning: #f39c12; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: var(--bg); display: flex; height: 100vh; overflow: hidden; }
+        
+        #login-screen { position: fixed; inset: 0; background: var(--primary); display: flex; align-items: center; justify-content: center; z-index: 9999; }
+        .login-card { background: white; padding: 30px; border-radius: 12px; width: 320px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); text-align: center; }
+        .login-card h2 { color: var(--primary); margin-bottom: 20px; font-size: 1.2rem; }
+
+        .sidebar { width: 260px; background: white; border-right: 1px solid #ddd; display: flex; flex-direction: column; }
+        .menu-item { padding: 15px 20px; cursor: pointer; display: flex; align-items: center; gap: 10px; color: #555; border-bottom: 1px solid #f0f0f0; transition: 0.2s; }
+        .menu-item:hover { background: #f5f5f5; }
+        .menu-item.active { background: #e8eaf6; color: var(--primary); border-right: 4px solid var(--primary); font-weight: bold; }
+
+        .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+        .header { height: 60px; background: white; display: flex; align-items: center; padding: 0 25px; border-bottom: 1px solid #ddd; font-weight: bold; color: var(--primary); font-size: 1.1rem; justify-content: space-between; }
+        .content { padding: 20px; overflow-y: auto; flex: 1; padding-bottom: 90px; }
+
+        .footer { position: fixed; bottom: 0; right: 0; width: calc(100% - 260px); background: #f8f9fa; padding: 12px; text-align: center; border-top: 1px solid #ddd; font-size: 0.75rem; color: #555; line-height: 1.4; z-index: 100; }
+
+        .search-box { background: white; padding: 15px; border-radius: 8px; border: 1px solid #ddd; margin-bottom: 15px; display: flex; gap: 10px; }
+        .search-box input { margin-bottom: 0; flex: 1; }
+
+        .card { background: white; padding: 20px; border-radius: 8px; border: 1px solid #ddd; margin-bottom: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+        label { font-size: 0.65rem; font-weight: bold; color: #666; text-transform: uppercase; margin-bottom: 4px; display: block; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 0.85rem; background: #fff; margin-bottom: 10px; }
+
+        .node { margin: 3px 0; padding: 10px 15px; border-radius: 4px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; }
+        .lvl-1-uni { background: var(--primary); color: white; font-weight: bold; }
+        .lvl-2-bu { background: var(--secondary); color: white; margin-left: 15px; }
+        .lvl-3-proc { background: #bbdefb; color: #0d47a1; margin-left: 30px; border-left: 4px solid #2196f3; }
+        .lvl-4-cel { background: #eceff1; color: #37474f; margin-left: 45px; border-left: 4px solid #90a4ae; }
+        .lvl-5-maq { background: #fff9c4; color: #827717; margin-left: 60px; border: 1px solid #fbc02d; font-weight: bold; }
+        
+        .asset-detail { margin-left: 80px; padding: 15px; border-left: 2px dashed #ccc; background: #fafafa; margin-top: -3px; margin-bottom: 10px; border-radius: 0 0 8px 8px; }
+        .tag-label { font-size: 0.6rem; font-weight: bold; text-transform: uppercase; margin-right: 6px; opacity: 0.8; }
+        
+        .btn { padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 0.75rem; }
+        .btn-sm { padding: 5px 10px; font-size: 0.65rem; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-info { background: var(--info); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-warning { background: var(--warning); color: white; }
+        .btn-primary { background: var(--primary); color: white; }
+
+        .hidden { display: none !important; }
+        .tag-auto { background: #f0f0f0 !important; cursor: not-allowed; color: #333; font-weight: bold; text-align: center; }
+        .input-qtde { width: 60px !important; text-align: center; font-weight: bold; color: var(--primary); border: 1px solid var(--primary) !important; }
+        .cat-label { font-size: 0.55rem; color: #999; margin-bottom: 2px; display: block; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen">
+        <div class="login-card">
+            <h2>Gestão da Manutenção</h2>
+            <input type="text" id="l-user" placeholder="Usuário">
+            <input type="password" id="l-pass" placeholder="Senha">
+            <button class="btn btn-success" style="width:100%" onclick="app.doLogin()">ENTRAR</button>
+            <div style="margin-top: 15px; font-size: 0.7rem; color: #777;">
+                Sistema desenvolvido por: Rumão Maciel
+            </div>
+        </div>
+    </div>
+
+    <aside class="sidebar">
+        <div style="padding:20px; text-align:center; border-bottom:2px solid #f0f0f0;">
+            <h4 style="color:var(--primary); font-size: 0.9rem;">ERP: A Serviço da Manutenção</h4>
+        </div>
+        <nav id="main-menu">
+            <div class="menu-item active" onclick="app.nav('tree')" id="m-tree"><i class="fas fa-sitemap"></i> Árvore de Ativos</div>
+            <div class="menu-item" onclick="app.nav('kpi')" id="m-kpi"><i class="fas fa-chart-pie"></i> Indicadores (KPI)</div>
+            <div class="menu-item" onclick="app.nav('cad')" id="m-cad"><i class="fas fa-plus-circle"></i> Novo Cadastro</div>
+            <div class="menu-item" onclick="app.nav('back')" id="m-back"><i class="fas fa-history"></i> Backup e Restauração</div>
+        </nav>
+        <div class="menu-item" style="margin-top:auto; color:var(--danger)" onclick="app.logout()"><i class="fas fa-sign-out-alt"></i> Sair</div>
+    </aside>
+
+    <main class="main">
+        <header class="header">
+            <span id="page-title">ÁRVORE DE ATIVOS</span>
+            <span id="user-badge" style="font-size: 0.7rem; color: #888;"></span>
+        </header>
+        <div class="content" id="app-render"></div>
+        <footer class="footer">
+            © 2026 Manutenção — Todos os direitos reservados.<br>
+            Sistema desenvolvido por: <b>Rumão Maciel</b> | Contato: <b>maciel.romao@yahoo.com.br</b>
+        </footer>
+    </main>
+
+    <script>
+        const DIC_PROC = { "1":"SOLDAR MANUAL", "581":"SOLDAR ROBO", "5":"RECORTAR", "63":"CORTE PLASMA", "31":"CALANDRAR", "48":"CONFORMAR", "77":"CURVAR", "101":"LIMPEZA QUIMICA", "130":"ESTAMPAR", "396":"SERRAR", "1061":"PINTAR", "163":"TESTAR ESTANQUE", "1112":"CURVAR CRIPPA", "195":"FURAR", "27":"RECEBIMENTO","111":"EMBALAR","233":"GRAVAR", "350":"LAVAR INTERNO","1064":"ENCAPSULAR","445":"SOLDA EXAUSTÃO" };
+        const DIC_MAQ = { "41":"TANQUE ESTANQUE 002", "54":"CONFORMADORA DC150/2", "64":"CONFORMADORA CFT 80", "82":"SERRA 001", "171":"ROBO 1 MESA 1", "172":"ROBO 1 MESA 2", "173":"ROBO 2 MESA 1", "174":"ROBO 2 MESA 2", "175":"ROBO 3 MESA 1", "176":"ROBO 3 MESA 2", "178":"ROBO 4 MESA 2", "190":"CABINE PINTURA 001", "191":"CABINE PINTURA 002", "305":"CALANDRA HIDRAULICA 01", "408":"PRENSA EXCENTRICA 100T", "48":"CURVADORA CAN 150", "264":"CURVADORA CAN BLM", "67":"CONFORMADORA DIE 230", "98":"CONFORMADORA DA 150/1", "272":"CONFORMADORA WECOTECH 001", "521":"CONFORMADORA WECOTECH 002", "20":"SERRA 011", "101":"SERRA 002", "103":"SERRA 004", "104":"SERRA 005", "106":"SERRA 007", "107":"SERRA 008", "109":"SERRA 009", "210":"SERRA 010", "401":"SERRA 012", "511":"SERRA 013", "899":"SERRA 014", "909":"SERRA 015", "6":"CURVADORA 65", "7":"CURVADORA 42", "37":"CURVADORA 32", "245":"CELULA 01 - SOLDA", "246":"CELULA 02 - SOLDA", "247":"CELULA 03 - SOLDA", "248":"CELULA 04 - SOLDA", "249":"CELULA 05 - SOLDA", "250":"CELULA 06 - SOLDA", "253":"CELULA 07 - SOLDA", "254":"CELULA 08 - SOLDA", "255":"CELULA 09 - SOLDA", "256":"CELULA 10 - SOLDA", "259":"CELULA 11 - SOLDA", "851":"CELULA 12- SOLDA", "861":"CELULA DE ENCAPSULAR 01", "871":"CELULA DE ENCAPSULAR 02", "881":"CELULA DE ENCAPSULAR 03", "11":"PRENSA HIDRAULICA 40TN", "13":"FURADEIRA RADIAL", "25":"PRENSA EXCENTRICA 160TN", "164":"LINHA PRE TRATAMENTO SPRAY", "166":"TANQUE DESENGRAXANTE INT", "208":"FURADEIRA MAGNETICA", "236":"FURADEIRA DE BANCADA 002", "731":"PRENSA 40 TN" };
+
+        const app = {
+            data: JSON.parse(localStorage.getItem('db_gestao_v15')) || [],
+            restorePoints: JSON.parse(localStorage.getItem('restore_points')) || [],
+            user: localStorage.getItem('man_user') || null,
+            currentId: null,
+            searchTerm: "",
+            lastUid: parseInt(localStorage.getItem('man_last_uid')) || 1000,
+
+            getUid(existing) { 
+                if(existing && existing !== "") return existing;
+                this.lastUid++;
+                localStorage.setItem('man_last_uid', this.lastUid);
+                return this.lastUid.toString();
+            },
+
+            autoTag(inputDesc, tagClass) {
+                const parent = inputDesc.parentElement;
+                const tagInput = parent.querySelector('.' + tagClass);
+                if(tagInput && tagInput.value === "" && inputDesc.value.trim() !== "") {
+                    tagInput.value = this.getUid();
+                }
+            },
+
+            doLogin() {
+                const u = document.getElementById('l-user').value.trim().toLowerCase();
+                const p = document.getElementById('l-pass').value.trim();
+                if((u === 'rumao' || u === 'admin') && (p === '123321' || p === 'admin')) { 
+                    this.user = u; 
+                    localStorage.setItem('man_user', this.user);
+                    this.initApp();
+                } else { 
+                    alert("Dados incorretos!"); 
+                }
+            },
+
+            logout() { localStorage.removeItem('man_user'); location.reload(); },
+
+            initApp() {
+                document.getElementById('login-screen').classList.add('hidden');
+                document.getElementById('user-badge').innerText = "Logado como: " + this.user;
+                this.nav('tree');
+            },
+
+            nav(p) {
+                if(p === 'back') {
+                    const pass = prompt("Área Restrita. Digite a senha de segurança:");
+                    if(pass !== '123321' && pass !== 'admin') { alert("Acesso negado!"); return; }
+                }
+                document.querySelectorAll('.menu-item').forEach(m => m.classList.remove('active'));
+                if(document.getElementById('m-'+p)) document.getElementById('m-'+p).classList.add('active');
+                const t = document.getElementById('app-render');
+                const title = document.getElementById('page-title');
+                if(p !== 'tree') this.searchTerm = "";
+                if(p==='cad') { t.innerHTML = this.viewCad(); title.innerText = "NOVO CADASTRO"; }
+                if(p==='tree') { t.innerHTML = this.renderTree(); title.innerText = "ÁRVORE DE ATIVOS"; }
+                if(p==='back') { t.innerHTML = this.viewBackup(); title.innerText = "BACKUP E RESTAURAÇÃO"; }
+                if(p==='kpi') { t.innerHTML = this.viewKPI(); title.innerText = "INDICADORES (KPI)"; this.initCharts(); }
+            },
+
+            viewCad() {
+                return `<div class="card">
+                    <form onsubmit="app.saveNew(event)">
+                        <div class="form-grid">
+                            <div><label>Unidade</label><select id="f-uni"><option>NGP_ARA_MECANICA</option><option>NGP_ARA_ELETRICA</option></select></div>
+                            <div><label>B.U</label><select id="f-bu"><option>CONDUÇÃO DE FLUIDOS</option><option>ESTRUTURAL LEVE</option><option>ESTRUTURAL PESADO</option><option>MUFFLER</option></select></div>
+                            <div><label>Cód. Proc</label><input type="text" id="f-cp" oninput="app.fill(this, DIC_PROC, 'f-dp')"></div>
+                            <div><label>Processo</label><input type="text" id="f-dp"></div>
+                            <div><label>Célula</label><input type="text" id="f-cl"></div>
+                            <div><label>Cód. Maq</label><input type="text" id="f-cm" oninput="app.fill(this, DIC_MAQ, 'f-dm')"></div>
+                            <div style="grid-column: span 2"><label>Nome Máquina</label><input type="text" id="f-dm"></div>
+                        </div>
+                        <button type="submit" class="btn btn-success" style="margin-top:20px; width:100%"><i class="fas fa-save"></i> GRAVAR NA ÁRVORE</button>
+                    </form>
+                </div>`;
+            },
+
+            saveNew(e) {
+                e.preventDefault();
+                this.createRestorePoint("Antes de novo cadastro");
+                this.data.push({
+                    id: Date.now(), 
+                    uni: document.getElementById('f-uni').value, 
+                    bu: document.getElementById('f-bu').value,
+                    cp: document.getElementById('f-cp').value, 
+                    dp: document.getElementById('f-dp').value,
+                    cl: document.getElementById('f-cl').value, 
+                    cm: document.getElementById('f-cm').value,
+                    dm: document.getElementById('f-dm').value, 
+                    subs: []
+                });
+                this.sync(); this.searchTerm = ""; this.nav('tree');
+            },
+
+            openEditAtivo(id) {
+                const m = this.data.find(x => x.id === id);
+                this.currentId = id;
+                document.getElementById('app-render').innerHTML = `
+                <div class="card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px">
+                        <h3>Editar Dados do Ativo: ${m.cm}</h3>
+                        <button class="btn btn-info" onclick="app.nav('tree')">Cancelar</button>
+                    </div>
+                    <form onsubmit="app.saveEditAtivo(event)">
+                        <div class="form-grid">
+                            <div><label>Unidade</label>
+                                <select id="e-uni">
+                                    <option ${m.uni === 'NGP_ARA_MECANICA' ? 'selected' : ''}>NGP_ARA_MECANICA</option>
+                                    <option ${m.uni === 'NGP_ARA_ELETRICA' ? 'selected' : ''}>NGP_ARA_ELETRICA</option>
+                                </select>
+                            </div>
+                            <div><label>B.U</label>
+                                <select id="e-bu">
+                                    <option ${m.bu === 'CONDUÇÃO DE FLUIDOS' ? 'selected' : ''}>CONDUÇÃO DE FLUIDOS</option>
+                                    <option ${m.bu === 'ESTRUTURAL LEVE' ? 'selected' : ''}>ESTRUTURAL LEVE</option>
+                                    <option ${m.bu === 'ESTRUTURAL PESADO' ? 'selected' : ''}>ESTRUTURAL PESADO</option>
+                                    <option ${m.bu === 'MUFFLER' ? 'selected' : ''}>MUFFLER</option>
+                                </select>
+                            </div>
+                            <div><label>Cód. Proc</label><input type="text" id="e-cp" value="${m.cp}" oninput="app.fill(this, DIC_PROC, 'e-dp')"></div>
+                            <div><label>Processo</label><input type="text" id="e-dp" value="${m.dp}"></div>
+                            <div><label>Célula</label><input type="text" id="e-cl" value="${m.cl}"></div>
+                            <div><label>Cód. Maq</label><input type="text" id="e-cm" value="${m.cm}" oninput="app.fill(this, DIC_MAQ, 'e-dm')"></div>
+                            <div style="grid-column: span 2"><label>Nome Máquina</label><input type="text" id="e-dm" value="${m.dm}"></div>
+                        </div>
+                        <button type="submit" class="btn btn-success" style="margin-top:20px; width:100%"><i class="fas fa-check"></i> SALVAR ALTERAÇÕES DO ATIVO</button>
+                    </form>
+                </div>`;
+            },
+
+            saveEditAtivo(e) {
+                e.preventDefault();
+                this.createRestorePoint("Antes de editar ativo base");
+                const i = this.data.findIndex(x => x.id === this.currentId);
+                this.data[i].uni = document.getElementById('e-uni').value;
+                this.data[i].bu = document.getElementById('e-bu').value;
+                this.data[i].cp = document.getElementById('e-cp').value;
+                this.data[i].dp = document.getElementById('e-dp').value;
+                this.data[i].cl = document.getElementById('e-cl').value;
+                this.data[i].cm = document.getElementById('e-cm').value;
+                this.data[i].dm = document.getElementById('e-dm').value;
+                this.sync(); 
+                this.nav('tree');
+            },
+
+            runSearch() {
+                const input = document.getElementById('main-search');
+                this.searchTerm = input.value.trim().toUpperCase();
+                input.value = ""; 
+                document.getElementById('app-render').innerHTML = this.renderTree();
+            },
+
+            renderTree() {
+                let h = `<div class="search-box">
+                    <input type="text" id="main-search" placeholder="Buscar por código, máquina, processo ou célula..." onkeypress="if(event.key==='Enter') app.runSearch()">
+                    <button class="btn btn-primary" onclick="app.runSearch()"><i class="fas fa-search"></i> PESQUISAR</button>
+                    ${this.searchTerm ? `<button class="btn btn-danger" onclick="app.searchTerm=''; app.nav('tree')">LIMPAR FILTRO</button>` : ''}
+                </div>`;
+                if(this.data.length === 0) return h + '<div class="card">Nenhum ativo gravado.</div>';
+                let filteredData = this.data;
+                if(this.searchTerm !== "") {
+                    filteredData = this.data.filter(d => {
+                        const str = `${d.uni} ${d.bu} ${d.dp} ${d.cp} ${d.cl} ${d.cm} ${d.dm}`.toUpperCase();
+                        return str.includes(this.searchTerm);
+                    });
+                }
+                const unis = [...new Set(filteredData.map(d => d.uni))];
+                unis.forEach(u => {
+                    h += `<div class="node lvl-1-uni" onclick="app.tog('u-${u}')"><span><span class="tag-label">UNIDADE:</span>${u}</span></div><div id="u-${u}" class="${this.searchTerm ? '' : 'hidden'}">`;
+                    const bus = [...new Set(filteredData.filter(d => d.uni === u).map(d => d.bu))];
+                    bus.forEach(b => {
+                        h += `<div class="node lvl-2-bu" onclick="app.tog('bu-${u}-${b}')"><span><span class="tag-label">B.U:</span>${b}</span></div><div id="bu-${u}-${b}" class="${this.searchTerm ? '' : 'hidden'}">`;
+                        const procs = [...new Set(filteredData.filter(d => d.uni === u && d.bu === b).map(d => d.cp))];
+                        procs.forEach(p => {
+                            const dp = (filteredData.find(x => x.cp === p) || {}).dp || "N/A";
+                            h += `<div class="node lvl-3-proc" onclick="app.tog('p-${u}-${b}-${p}')"><span><span class="tag-label">PROCESSO:</span>${p} - ${dp}</span></div><div id="p-${u}-${b}-${p}" class="${this.searchTerm ? '' : 'hidden'}">`;
+                            const cels = [...new Set(filteredData.filter(d => d.uni === u && d.bu === b && d.cp === p).map(d => d.cl))];
+                            cels.forEach(cl => {
+                                h += `<div class="node lvl-4-cel" onclick="app.tog('c-${u}-${b}-${p}-${cl}')"><span><span class="tag-label">CÉLULA:</span>${cl}</span></div><div id="c-${u}-${b}-${p}-${cl}" class="${this.searchTerm ? '' : 'hidden'}">`;
+                                filteredData.filter(d => d.uni === u && d.bu === b && d.cp === p && d.cl === cl).forEach(m => {
+                                    h += `<div class="node lvl-5-maq" onclick="app.toggleMaqDetail('${m.id}', '${m.cm}')">
+                                        <span><span class="tag-label">MÁQUINA:</span>${m.cm} - ${m.dm}</span>
+                                        <div style="display:flex; gap:5px">
+                                            <button class="btn btn-warning btn-sm" onclick="event.stopPropagation(); app.openEditAtivo(${m.id})">EDITAR ATIVO</button>
+                                            <button class="btn btn-info btn-sm" onclick="event.stopPropagation(); app.openMgr(${m.id})">GERENCIAR</button>
+                                            <button class="btn btn-danger btn-sm" onclick="event.stopPropagation(); app.delMaq(${m.id})"><i class="fas fa-trash"></i></button>
+                                        </div>
+                                    </div>
+                                    <div id="det-${m.id}" class="hidden asset-detail">
+                                        <div class="qr-box" id="qr-m-${m.id}" style="margin-bottom:10px"></div>
+                                        ${this.renderSubs(m.subs)}
+                                    </div>`;
+                                });
+                                h += `</div>`;
+                            });
+                            h += `</div>`;
+                        });
+                        h += `</div>`;
+                    });
+                    h += `</div>`;
+                });
+                return h;
+            },
+
+            renderSubs(subs) {
+                if(!subs || subs.length === 0) return '<div style="font-size:0.7rem; color:#888; padding:5px">Estrutura Interna vazia.</div>';
+                return subs.map(s => `
+                    <div style="margin-top:10px; border-bottom:1px solid #eee; padding-bottom:5px">
+                        <div style="color:var(--success); font-weight:bold; font-size:0.8rem">
+                            <span class="tag-label">Cód_Subconjunto:</span>${s.tag} - ${s.nome}
+                        </div>
+                        ${s.eqs.map(e => `
+                            <div style="margin-left:20px; font-size:0.75rem; color:#333; margin-top:4px">
+                                ∟ <span class="tag-label">Cód_Equipamento:</span>${e.tag} - ${e.nome} ${e.q ? `(x${e.q})` : ''}
+                                ${e.cos.map(c => `
+                                    <div style="margin-left:30px; color:#666; font-size:0.7rem">
+                                        -- <span class="tag-label">Cód_Componente:</span>${c.tag} - ${c.nome} ${c.q ? `(x${c.q})` : ''}
+                                    </div>`).join('')}
+                            </div>
+                        `).join('')}
+                    </div>
+                `).join('');
+            },
+
+            openMgr(id) {
+                this.currentId = id;
+                const m = this.data.find(x => x.id === id);
+                document.getElementById('app-render').innerHTML = `
+                <div class="card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px">
+                        <h3>Gerenciar Estrutura: ${m.dm}</h3>
+                        <button class="btn btn-info" onclick="app.nav('tree')">Voltar</button>
+                    </div>
+                    <div id="edit-box">${this.buildForm(m.subs)}</div>
+                    <div style="margin-top:20px; display:flex; gap:10px; border-top:1px solid #eee; padding-top:15px">
+                        <button class="btn btn-primary" onclick="app.addS()">+ Inserir Subconjunto</button>
+                        <button class="btn btn-success" style="flex:1" onclick="app.saveEdit()">SALVAR ESTRUTURA</button>
+                    </div>
+                </div>`;
+            },
+
+            buildForm(subs) {
+                return subs.map((s) => `
+                <div class="card" style="background:#fcfcfc; border-left:4px solid var(--success)">
+                    <span class="cat-label">SUBCONJUNTO</span>
+                    <div style="display:flex; gap:10px; margin-bottom:10px; align-items:center;">
+                        <input type="text" placeholder="Cód." value="${s.tag}" class="es-t tag-auto" style="width:100px" readonly>
+                        <input type="text" placeholder="Descrição do Subconjunto" value="${s.nome}" class="es-n" style="flex:1" oninput="app.autoTag(this, 'es-t')">
+                        <button class="btn btn-danger btn-sm" onclick="this.parentElement.parentElement.remove()">Excluir</button>
+                    </div>
+                    <div class="eq-zone" style="padding-left:30px">
+                        ${s.eqs.map((e) => `
+                            <div class="card" style="margin-bottom:10px; border:1px solid #ddd">
+                                <span class="cat-label">EQUIPAMENTO</span>
+                                <div style="display:flex; gap:10px; align-items:center;">
+                                    <input type="text" placeholder="Cód." value="${e.tag}" class="ee-tag tag-auto" style="width:90px" readonly>
+                                    <input type="text" placeholder="Descrição do Equipamento" value="${e.nome}" class="ee-nome" style="flex:1" oninput="app.autoTag(this, 'ee-tag')">
+                                    <label style="margin:0">QTDE:</label>
+                                    <input type="number" value="${e.q || 1}" class="ee-q input-qtde" min="1">
+                                    <button class="btn btn-danger btn-sm" onclick="this.parentElement.parentElement.remove()">X</button>
+                                </div>
+                                <div class="co-zone" style="padding-left:30px; margin-top:5px">
+                                    ${e.cos.map(c => `
+                                        <div style="margin-bottom:8px">
+                                            <span class="cat-label">COMPONENTE</span>
+                                            <div style="display:flex; gap:5px; align-items:center;">
+                                                <input type="text" value="${c.tag}" placeholder="Cód." class="ec-t tag-auto" style="width:70px" readonly>
+                                                <input type="text" value="${c.nome}" placeholder="Descrição do Componente" class="ec-n" style="flex:1" oninput="app.autoTag(this, 'ec-t')">
+                                                <input type="number" value="${c.q || 1}" class="ec-q input-qtde" min="1" style="width:50px !important">
+                                                <button class="btn btn-danger btn-sm" onclick="this.parentElement.remove()">x</button>
+                                            </div>
+                                        </div>`).join('')}
+                                </div>
+                                <button class="btn btn-sm" style="margin-top:5px" onclick="app.addC(this)">+ Inserir categoria</button>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <button class="btn btn-info btn-sm" onclick="app.addE(this)">+ Add Equipamento</button>
+                </div>`).join('');
+            },
+
+            addS() {
+                const div = document.createElement('div'); div.className = "card"; div.style = "background:#fcfcfc; border-left:4px solid var(--success)";
+                div.innerHTML = `<span class="cat-label">SUBCONJUNTO</span><div style="display:flex; gap:10px; margin-bottom:10px"><input type="text" placeholder="Cód." class="es-t tag-auto" style="width:100px" readonly><input type="text" placeholder="Descrição do Subconjunto" class="es-n" style="flex:1" oninput="app.autoTag(this, 'es-t')"><button class="btn btn-danger btn-sm" onclick="this.parentElement.parentElement.remove()">Excluir</button></div><div class="eq-zone" style="padding-left:30px"></div><button class="btn btn-info btn-sm" onclick="app.addE(this)">+ Add Equipamento</button>`;
+                document.getElementById('edit-box').appendChild(div);
+            },
+
+            addE(btn) {
+                const div = document.createElement('div'); div.className = "card"; div.style = "margin-bottom:10px; border:1px solid #ddd";
+                div.innerHTML = `<span class="cat-label">EQUIPAMENTO</span><div style="display:flex; gap:10px; align-items:center;"><input type="text" placeholder="Cód." class="ee-tag tag-auto" style="width:90px" readonly><input type="text" placeholder="Descrição do Equipamento" class="ee-nome" style="flex:1" oninput="app.autoTag(this, 'ee-tag')"><label style="margin:0">QTDE:</label><input type="number" value="1" class="ee-q input-qtde" min="1"><button class="btn btn-danger btn-sm" onclick="this.parentElement.parentElement.remove()">X</button></div><div class="co-zone" style="padding-left:30px; margin-top:5px"></div><button class="btn btn-sm" style="margin-top:5px" onclick="app.addC(this)">+ Inserir categoria</button>`;
+                btn.previousElementSibling.appendChild(div);
+            },
+
+            addC(btn) {
+                const div = document.createElement('div'); div.style = "margin-bottom:8px";
+                div.innerHTML = `<span class="cat-label">COMPONENTE</span><div style="display:flex; gap:5px; align-items:center;"><input type="text" placeholder="Cód." class="ec-t tag-auto" style="width:70px" readonly><input type="text" placeholder="Descrição do Componente" class="ec-n" style="flex:1" oninput="app.autoTag(this, 'ec-t')"><input type="number" value="1" class="ec-q input-qtde" min="1" style="width:50px !important"><button class="btn btn-danger btn-sm" onclick="this.parentElement.remove()">x</button></div>`;
+                btn.previousElementSibling.appendChild(div);
+            },
+
+            saveEdit() {
+                this.createRestorePoint("Antes de editar estrutura");
+                const subs = [];
+                document.querySelectorAll('#edit-box > .card').forEach(sB => {
+                    const sub = { tag: sB.querySelector('.es-t').value, nome: sB.querySelector('.es-n').value, eqs: [] };
+                    sB.querySelectorAll('.eq-zone > .card').forEach(eB => {
+                        const eq = { tag: eB.querySelector('.ee-tag').value, nome: eB.querySelector('.ee-nome').value, q: parseInt(eB.querySelector('.ee-q').value) || 1, cos: [] };
+                        eB.querySelectorAll('.co-zone > div').forEach(cB => {
+                            const descInput = cB.querySelector('.ec-n');
+                            const tagInput = cB.querySelector('.ec-t');
+                            if(descInput && tagInput) {
+                                eq.cos.push({ tag: tagInput.value, nome: descInput.value, q: parseInt(cB.querySelector('.ec-q').value) || 1 });
+                            }
+                        });
+                        sub.eqs.push(eq);
+                    });
+                    subs.push(sub);
+                });
+                const i = this.data.findIndex(x => x.id === this.currentId);
+                this.data[i].subs = subs; this.sync(); this.nav('tree');
+            },
+
+            viewBackup() {
+                let rH = this.restorePoints.length === 0 ? '<p style="font-size:0.7rem; color:#999">Vazio.</p>' : 
+                    this.restorePoints.map((r, i) => `<div class="restore-item"><div><b>${r.date}</b><br><small>${r.label}</small></div><div style="display:flex; gap:5px"><button class="btn btn-warning btn-sm" onclick="app.applyRestore(${i})">Restaurar</button><button class="btn btn-danger btn-sm" onclick="app.delRestore(${i})">X</button></div></div>`).reverse().join('');
+                return `<div class="card"><h3>Backup e Restauração</h3><div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px"><div><label>Criar Manual</label><div style="display:flex; gap:10px"><input type="text" id="restore-label" placeholder="Rótulo"><button class="btn btn-primary" onclick="app.createRestorePoint(document.getElementById('restore-label').value || 'Manual')">CRIAR</button></div><div style="margin-top:20px; border:1px solid #ddd; max-height:250px; overflow-y:auto; padding:10px"><b>Histórico</b>${rH}</div></div><div><label>Exportar/Importar</label><button class="btn btn-info" onclick="app.expJSON()" style="width:100%; margin-bottom:10px">Exportar JSON</button><button class="btn btn-success" onclick="app.expXLSX()" style="width:100%; margin-bottom:10px">Exportar Excel</button><input type="file" onchange="app.impJSON(event)" style="font-size:0.7rem"></div></div></div>`;
+            },
+
+            createRestorePoint(label) {
+                const point = { date: new Date().toLocaleString(), label: label, data: JSON.parse(JSON.stringify(this.data)) };
+                this.restorePoints.push(point); if(this.restorePoints.length > 10) this.restorePoints.shift();
+                localStorage.setItem('restore_points', JSON.stringify(this.restorePoints));
+            },
+
+            applyRestore(idx) { if(confirm("Deseja restaurar?")) { this.data = JSON.parse(JSON.stringify(this.restorePoints[idx].data)); this.sync(); this.nav('tree'); } },
+            delRestore(idx) { this.restorePoints.splice(idx, 1); localStorage.setItem('restore_points', JSON.stringify(this.restorePoints)); this.nav('back'); },
+            expJSON() { const b = new Blob([JSON.stringify(this.data)], {type:'application/json'}); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'Manutencao_MAN_2.json'; a.click(); },
+            
+            impJSON(e) { 
+                const file = e.target.files[0];
+                if (!file) return;
+                const r = new FileReader(); 
+                r.onload = (ev) => { 
+                    try {
+                        this.createRestorePoint("Antes de Importar"); 
+                        this.data = JSON.parse(ev.target.result); 
+                        this.sync(); 
+                        this.nav('tree');
+                        alert("Dados importados com sucesso!");
+                    } catch(err) {
+                        alert("Erro ao processar o arquivo JSON. Verifique a integridade do arquivo.");
+                    }
+                }; 
+                r.readAsText(file); 
+            },
+            
+            expXLSX() {
+                const rows = [];
+                this.data.forEach(m => {
+                    const base = { Unidade: m.uni, BU: m.bu, Processo: m.dp, Celula: m.cl, Maquina: m.dm, CodMaq: m.cm };
+                    if(m.subs.length === 0) rows.push(base);
+                    m.subs.forEach(s => {
+                        const sub = {...base, Subconjunto: s.nome, Codigo: s.tag}; if(s.eqs.length === 0) rows.push(sub);
+                        s.eqs.forEach(e => {
+                            const eq = {...sub, Equipamento: e.nome, Codigo: e.tag, QTDE: e.q || 1}; if(e.cos.length === 0) rows.push(eq);
+                            e.cos.forEach(c => rows.push({...eq, Componente: c.nome, Codigo: c.tag, QTDE: c.q || 1}));
+                        });
+                    });
+                });
+                const ws = XLSX.utils.json_to_sheet(rows); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Dados"); XLSX.writeFile(wb, "Relatorio_MAN_2.xlsx");
+            },
+
+            viewKPI() {
+                if(this.data.length === 0) return '<div class="card">Cadastre ativos para visualizar os gráficos.</div>';
+                return `<div class="dashboard-grid">
+                    <div class="card"><h4>Distribuição por Unidade</h4><div class="chart-container"><canvas id="chartUni"></canvas></div></div>
+                    <div class="card"><h4>Ativos por Business Unit (B.U)</h4><div class="chart-container"><canvas id="chartBU"></canvas></div></div>
+                    <div class="card"><h4>Nível de Componentização por B.U</h4><div class="chart-container"><canvas id="chartRadar"></canvas></div></div>
+                    <div class="card"><h4>Top 10 Máquinas Detalhadas</h4><div class="chart-container"><canvas id="chartTopMaq"></canvas></div></div>
+                </div>`;
+            },
+
+            initCharts() {
+                if(this.data.length === 0) return;
+                const bus = [...new Set(this.data.map(d => d.bu))];
+                new Chart(document.getElementById('chartUni'), {
+                    type: 'doughnut',
+                    data: { labels: [...new Set(this.data.map(d => d.uni))], datasets: [{ data: [...new Set(this.data.map(d => d.uni))].map(u => this.data.filter(d => d.uni === u).length), backgroundColor: ['#1a237e', '#d32f2f'] }] },
+                    options: { maintainAspectRatio: false }
+                });
+                new Chart(document.getElementById('chartBU'), {
+                    type: 'bar',
+                    data: { labels: bus, datasets: [{ label: 'Ativos', data: bus.map(b => this.data.filter(d => d.bu === b).length), backgroundColor: '#3949ab' }] },
+                    options: { maintainAspectRatio: false, indexAxis: 'y' }
+                });
+                const radarData = bus.map(b => {
+                    let count = 0;
+                    this.data.filter(d => d.bu === b).forEach(m => m.subs.forEach(s => s.eqs.forEach(e => count += e.cos.length)));
+                    return count;
+                });
+                new Chart(document.getElementById('chartRadar'), {
+                    type: 'radar',
+                    data: { labels: bus, datasets: [{ label: 'Componentes', data: radarData, borderColor: '#2e7d32', backgroundColor: 'rgba(46,125,50,0.2)' }] },
+                    options: { maintainAspectRatio: false }
+                });
+                const topMaq = this.data.map(m => {
+                    let total = 0; m.subs.forEach(s => s.eqs.forEach(e => total += e.cos.length));
+                    return { name: m.dm, count: total };
+                }).sort((a, b) => b.count - a.count).slice(0, 10);
+                new Chart(document.getElementById('chartTopMaq'), {
+                    type: 'bar',
+                    data: { labels: topMaq.map(t => t.name.substring(0, 15)), datasets: [{ data: topMaq.map(t => t.count), backgroundColor: '#f39c12' }] },
+                    options: { maintainAspectRatio: false, plugins: { legend: { display: false } } }
+                });
+            },
+
+            fill(i, d, t) { if(d[i.value]) document.getElementById(t).value = d[i.value]; },
+            qr(id, txt) { const el = document.getElementById(id); if(el && txt) { el.innerHTML = ""; new QRCode(el, { text: txt, width: 80, height: 80 }); } },
+            sync() { localStorage.setItem('db_gestao_v15', JSON.stringify(this.data)); },
+            tog(id) { const el = document.getElementById(id); if(el) el.classList.toggle('hidden'); },
+            toggleMaqDetail(id, tag) {
+                const el = document.getElementById('det-' + id);
+                if(!el) return;
+                const isOpening = el.classList.contains('hidden');
+                this.tog('det-' + id);
+                if(isOpening) { this.qr('qr-m-' + id, tag); }
+            },
+            delMaq(id) { if(confirm("Remover da árvore?")) { this.createRestorePoint("Antes de excluir"); this.data = this.data.filter(x => x.id !== id); this.sync(); this.nav('tree'); } }
+        };
+
+        window.onload = () => { 
+            if(app.user) { 
+                app.initApp(); 
+            } else {
+                document.getElementById('login-screen').classList.remove('hidden');
+            }
+        };
+    </script>
+</body>
+</html>
